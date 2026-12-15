@@ -164,7 +164,7 @@ For xUnit and MSTest the file part is derived from the namespace, not from the f
 
 ## Sync Mode
 
-Reconcile the spreadsheet with your test suite (append new tests, remove deleted ones):
+Reconcile the spreadsheet with your test suite (append new tests, remove deleted ones). Run sync from a single job: parallel jobs (matrix shards) can still race on the sheet, although Skipper re-reads it right before writing:
 
 ```bash
 SKIPPER_MODE=sync dotnet test
