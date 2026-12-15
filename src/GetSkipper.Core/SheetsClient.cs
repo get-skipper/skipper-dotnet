@@ -173,11 +173,15 @@ public sealed class SheetsClient(SkipperConfig config)
                     {
                         disabledUntil = ParseDisabledUntil(raw, i + 1, sheetName);
                     }
-                    catch (ArgumentException ex)
+                    catch (Exception ex) when (ex is ArgumentException or FormatException)
                     {
+                        // FormatException: matches YYYY-MM-DD but is not a real date (e.g. 2026-13-45).
                         // Keep the row as enabled (so sync does not re-add it) and never let one
                         // bad cell poison the whole load. Always printed: it changes which tests run.
-                        SkipperLogger.Alert($"{ex.Message} The test \"{testId}\" is not quarantined.");
+                        var reason = ex is ArgumentException
+                            ? ex.Message
+                            : $"[skipper] Row {i + 1} in \"{sheetName}\": invalid disabledUntil \"{raw}\". Use YYYY-MM-DD.";
+                        SkipperLogger.Alert($"{reason} The test \"{testId}\" is not quarantined.");
                     }
                 }
             }
