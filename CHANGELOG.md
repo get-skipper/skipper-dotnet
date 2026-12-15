@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.4] - 2026-12-15
+
+### Security
+
+- Read-only runs request the `spreadsheets.readonly` scope: the full `spreadsheets` scope is requested only when `SKIPPER_MODE=sync` (and always by `SheetsWriter`). A Viewer share is enough for read-only mode (#10).
+
 ## [1.3.3] - 2026-12-15
 
 ### Fixed
