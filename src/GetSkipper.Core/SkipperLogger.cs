@@ -21,6 +21,11 @@ public static class SkipperLogger
         if (IsEnabled) Console.Error.WriteLine($"[skipper] WARN: {message}");
     }
 
+    /// <summary>Writes a warning to stderr unconditionally (not gated by <c>SKIPPER_DEBUG</c>).
+    /// Use it for events that change which tests run.</summary>
+    public static void Alert(string message) =>
+        Console.Error.WriteLine($"[skipper] WARN: {message}");
+
     /// <summary>Writes an error message to stderr.</summary>
     public static void Error(string message)
     {

@@ -55,4 +55,35 @@ public sealed class SheetsClientDateParsingTests
 
         Assert.True(DateTimeOffset.UtcNow >= until);
     }
+
+    [Fact]
+    public void ParseEntries_MalformedDate_KeepsRowEnabledAndValidRowsApply()
+    {
+        IList<string> header = ["testId", "disabledUntil"];
+        IList<IList<object>> rows =
+        [
+            [.. header],
+            ["a > bad", "not-a-date"],
+            ["a > good", "2999-01-01"],
+        ];
+
+        var stderr = new StringWriter();
+        var original = Console.Error;
+        Console.SetError(stderr);
+        List<TestEntry> entries;
+        try
+        {
+            entries = SheetsClient.ParseEntries("Sheet1", rows, header, 0, "disabledUntil");
+        }
+        finally
+        {
+            Console.SetError(original);
+        }
+
+        Assert.Equal(2, entries.Count);
+        Assert.Null(entries[0].DisabledUntil);
+        Assert.Equal(new DateTimeOffset(2999, 1, 2, 0, 0, 0, TimeSpan.Zero), entries[1].DisabledUntil);
+        Assert.Contains("Row 2", stderr.ToString());
+        Assert.Contains("Sheet1", stderr.ToString());
+    }
 }

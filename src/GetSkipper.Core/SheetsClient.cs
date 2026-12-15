@@ -136,6 +136,19 @@ public sealed class SheetsClient(SkipperConfig config)
             throw new InvalidOperationException(
                 $"[skipper] Column \"{testIdCol}\" not found in sheet \"{sheetName}\". Found: {string.Join(", ", header)}");
 
+        var entries = ParseEntries(sheetName, rawRows, header, testIdIdx, disabledUntilCol);
+
+        SkipperLogger.Log($"Sheet \"{sheetName}\": {entries.Count} entries parsed.");
+        return new SheetFetchResult(sheetName, sheetId, rawRows, header, entries);
+    }
+
+    /// <summary>
+    /// Parses the data rows (header in row 0) into entries. A row with a malformed
+    /// <c>disabledUntil</c> is kept as enabled and reported with an always-printed warning.
+    /// </summary>
+    internal static List<TestEntry> ParseEntries(
+        string sheetName, IList<IList<object>> rawRows, IList<string> header, int testIdIdx, string disabledUntilCol)
+    {
         var disabledUntilIdx = header.IndexOf(disabledUntilCol);
         var notesIdx = header.IndexOf("notes");
 
@@ -155,7 +168,18 @@ public sealed class SheetsClient(SkipperConfig config)
             {
                 var raw = row[disabledUntilIdx]?.ToString()?.Trim();
                 if (!string.IsNullOrEmpty(raw))
-                    disabledUntil = ParseDisabledUntil(raw, i + 1, sheetName);
+                {
+                    try
+                    {
+                        disabledUntil = ParseDisabledUntil(raw, i + 1, sheetName);
+                    }
+                    catch (ArgumentException ex)
+                    {
+                        // Keep the row as enabled (so sync does not re-add it) and never let one
+                        // bad cell poison the whole load. Always printed: it changes which tests run.
+                        SkipperLogger.Alert($"{ex.Message} The test \"{testId}\" is not quarantined.");
+                    }
+                }
             }
 
             var notes = notesIdx >= 0 && notesIdx < row.Count
@@ -165,8 +189,7 @@ public sealed class SheetsClient(SkipperConfig config)
             entries.Add(new TestEntry(testId, disabledUntil, notes));
         }
 
-        SkipperLogger.Log($"Sheet \"{sheetName}\": {entries.Count} entries parsed.");
-        return new SheetFetchResult(sheetName, sheetId, rawRows, header, entries);
+        return entries;
     }
 
     /// <summary>
