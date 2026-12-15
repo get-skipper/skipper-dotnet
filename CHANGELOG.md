@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.0] - 2026-12-15
+
+### Added
+
+- **`SKIPPER_ACCESS_TOKEN`**: a pre-issued OAuth access token (e.g. from GitHub OIDC + Workload Identity Federation) replaces the service-account key, so CI needs no stored credential. The xUnit, NUnit and SpecFlow config builders accept it without a key. See the README.
+
 ## [1.3.4] - 2026-12-15
 
 ### Security
