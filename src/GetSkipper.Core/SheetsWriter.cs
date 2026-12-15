@@ -103,7 +103,7 @@ public sealed class SheetsWriter(SkipperConfig config, SheetsService service)
     {
         var fetchResult = FetchOverride is not null
             ? await FetchOverride(ct)
-            : await new SheetsClient(config).FetchAllAsync(ct);
+            : await new SheetsClient(config, writable: true).FetchAllAsync(ct);
         var primary = fetchResult.Primary;
 
         var header = primary.Header;

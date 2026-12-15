@@ -48,8 +48,17 @@ public sealed class FetchAllResult(
 /// <summary>
 /// Reads test entries from Google Sheets using a service account.
 /// </summary>
-public sealed class SheetsClient(SkipperConfig config)
+/// <param name="config">The Skipper configuration.</param>
+/// <param name="writable">
+/// Request the full read/write scope. Defaults to <c>SKIPPER_MODE=sync</c>; read-only runs
+/// only need a Viewer share and request <c>spreadsheets.readonly</c>.
+/// </param>
+public sealed class SheetsClient(SkipperConfig config, bool? writable = null)
 {
+    private readonly bool _writable = writable ?? SkipperModeExtensions.FromEnvironment() == SkipperMode.Sync;
+
+    internal string Scope => _writable ? SheetsService.Scope.Spreadsheets : SheetsService.Scope.SpreadsheetsReadonly;
+
     private static readonly Regex DateRe = new(@"^\d{4}-\d{2}-\d{2}$", RegexOptions.Compiled);
 
     /// <summary>Fetches the primary sheet and all reference sheets, then merges the results.</summary>
@@ -223,7 +232,7 @@ public sealed class SheetsClient(SkipperConfig config)
         using var stream = new MemoryStream(Encoding.UTF8.GetBytes(credJson));
 
         var credential = await GoogleCredential.FromStreamAsync(stream, ct);
-        credential = credential.CreateScoped(SheetsService.Scope.Spreadsheets);
+        credential = credential.CreateScoped(Scope);
 
         return new SheetsService(new BaseClientService.Initializer
         {
