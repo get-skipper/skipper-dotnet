@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.3] - 2026-12-15
+
+### Fixed
+
+- A `disabledUntil` that looks like `YYYY-MM-DD` but is not a real date (e.g. `2026-13-45`) is now handled like any other malformed cell instead of failing the whole load (#8).
+
 ## [1.3.2] - 2026-12-15
 
 ### Fixed
