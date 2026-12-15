@@ -33,9 +33,11 @@ public static class SkipperConfigFactory
             credentials = new FileCredentials(credFile);
         else if (credBase64 is not null)
             credentials = new Base64Credentials(credBase64);
+        else if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("SKIPPER_ACCESS_TOKEN")))
+            credentials = new Base64Credentials(""); // keyless: the client uses the token
         else
             throw new InvalidOperationException(
-                "[skipper] Set SKIPPER_CREDENTIALS_FILE or SKIPPER_CREDENTIALS_BASE64.");
+                "[skipper] Set SKIPPER_CREDENTIALS_FILE, SKIPPER_CREDENTIALS_BASE64 or SKIPPER_ACCESS_TOKEN.");
 
         var sheetName = Environment.GetEnvironmentVariable("SKIPPER_SHEET_NAME");
         var refSheetsRaw = Environment.GetEnvironmentVariable("SKIPPER_REFERENCE_SHEETS");

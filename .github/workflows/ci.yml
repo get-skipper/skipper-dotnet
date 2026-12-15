@@ -44,6 +44,9 @@ jobs:
     needs: build-and-test
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     environment: integration
+    permissions:
+      contents: read
+      id-token: write # Workload Identity Federation (no stored key)
 
     steps:
       - uses: actions/checkout@v4
@@ -58,11 +61,20 @@ jobs:
           dotnet restore skipper-dotnet.sln
           dotnet build skipper-dotnet.sln --no-restore --configuration Release
 
+      - name: Authenticate to Google Cloud
+        id: auth
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/359008992032/locations/global/workloadIdentityPools/github/providers/github-actions
+          service_account: skipper-bot@skipper-490217.iam.gserviceaccount.com
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/spreadsheets
+
       - name: Run tests in sync mode
         env:
           SKIPPER_MODE: sync
           SKIPPER_SPREADSHEET_ID: ${{ secrets.SKIPPER_SPREADSHEET_ID }}
-          GOOGLE_CREDS_B64: ${{ secrets.GOOGLE_CREDS_B64 }}
+          SKIPPER_ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
           SKIPPER_SHEET_NAME: skipper-dotnet
         run: |
           dotnet test tests/GetSkipper.Tests \
