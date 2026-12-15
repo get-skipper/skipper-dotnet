@@ -189,6 +189,7 @@ public sealed class SkipperResolver
         {
             var payload = new LocalCachePayload
             {
+                Key = CacheKey(_config),
                 WrittenAtUtcUnix = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
                 TtlSeconds = ttlSeconds,
                 Entries = _cache,
@@ -218,6 +219,14 @@ public sealed class SkipperResolver
             if (payload is null || payload.Entries is null)
                 return false;
 
+            // A cache written for another spreadsheet/sheet configuration, or by a version
+            // without a key, must not be used.
+            if (payload.Key != CacheKey(_config))
+            {
+                SkipperLogger.Warn("Local cache belongs to another spreadsheet/sheet configuration — ignoring.");
+                return false;
+            }
+
             var ageSeconds = DateTimeOffset.UtcNow.ToUnixTimeSeconds() - payload.WrittenAtUtcUnix;
             if (ageSeconds > ttlSeconds)
             {
@@ -234,6 +243,10 @@ public sealed class SkipperResolver
             return false;
         }
     }
+
+    /// <summary>Identifies the data source (spreadsheet, sheet, reference sheets) of a cache file.</summary>
+    internal static string CacheKey(SkipperConfig config) =>
+        JsonSerializer.Serialize(new object?[] { config.SpreadsheetId, config.SheetName, config.ReferenceSheets });
 
     // ── Env-var helpers ───────────────────────────────────────────────────
 
@@ -278,6 +291,7 @@ public sealed class SkipperResolver
 
     private sealed class LocalCachePayload
     {
+        public string? Key { get; set; }
         public long WrittenAtUtcUnix { get; set; }
         public int TtlSeconds { get; set; }
         public Dictionary<string, string?> Entries { get; set; } = new(StringComparer.OrdinalIgnoreCase);

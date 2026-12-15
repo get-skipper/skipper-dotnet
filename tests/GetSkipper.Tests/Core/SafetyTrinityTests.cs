@@ -60,6 +60,7 @@ public sealed class SafetyTrinityTests : IDisposable
         var future = DateTimeOffset.UtcNow.AddDays(1).ToString("O");
         var payload = new
         {
+            key = SkipperResolver.CacheKey(MakeConfig()),
             writtenAtUtcUnix = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
             ttlSeconds = 300,
             entries = new Dictionary<string, string?> { ["tests/foo.cs > foo > bar"] = future },
@@ -75,12 +76,49 @@ public sealed class SafetyTrinityTests : IDisposable
     }
 
     [Fact]
+    public void LocalCache_RejectedForAnotherSheetOrWithoutKey()
+    {
+        var payload = new
+        {
+            key = SkipperResolver.CacheKey(MakeConfig()),
+            writtenAtUtcUnix = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
+            ttlSeconds = 300,
+            entries = new Dictionary<string, string?> { ["a > b"] = null },
+        };
+        File.WriteAllText(_cacheFile, JsonSerializer.Serialize(payload));
+
+        foreach (var other in new[]
+        {
+            new SkipperConfig { SpreadsheetId = "fake-id", Credentials = MakeConfig().Credentials, SheetName = "B" },
+            new SkipperConfig { SpreadsheetId = "other", Credentials = MakeConfig().Credentials },
+            new SkipperConfig { SpreadsheetId = "fake-id", Credentials = MakeConfig().Credentials, ReferenceSheets = ["shared"] },
+        })
+        {
+            var resolver = new SkipperResolver(other) { LocalCacheFile = _cacheFile };
+            Assert.False(resolver.TryReadLocalCacheForTest(300), "Cache for another config must be a miss.");
+        }
+
+        var same = new SkipperResolver(MakeConfig()) { LocalCacheFile = _cacheFile };
+        Assert.True(same.TryReadLocalCacheForTest(300));
+
+        // Old file without a key.
+        File.WriteAllText(_cacheFile, JsonSerializer.Serialize(new
+        {
+            writtenAtUtcUnix = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
+            ttlSeconds = 300,
+            entries = new Dictionary<string, string?>(),
+        }));
+        Assert.False(same.TryReadLocalCacheForTest(300), "Old cache without a key must be a miss.");
+    }
+
+    [Fact]
     public void LocalCache_RejectedWhenExpired()
     {
         // Write a cache that is older than the TTL.
         var past = DateTimeOffset.UtcNow.ToUnixTimeSeconds() - 600; // 10 minutes ago
         var payload = new
         {
+            key = SkipperResolver.CacheKey(MakeConfig()),
             writtenAtUtcUnix = past,
             ttlSeconds = 300,
             entries = new Dictionary<string, string?>(),
@@ -99,6 +137,7 @@ public sealed class SafetyTrinityTests : IDisposable
         var future = DateTimeOffset.UtcNow.AddDays(1).ToString("O");
         var payload = new
         {
+            key = SkipperResolver.CacheKey(MakeConfig()),
             writtenAtUtcUnix = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
             ttlSeconds = 300,
             entries = new Dictionary<string, string?> { ["tests/foo.cs > foo > bar"] = future },
