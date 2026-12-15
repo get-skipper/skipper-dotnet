@@ -22,92 +22,42 @@ public sealed class SheetsWriter(SkipperConfig config, SheetsService service)
             || raw.Trim() == "1";
     }
 
+    /// <summary>For unit-testing only — replaces the sheet read.</summary>
+    internal Func<CancellationToken, Task<FetchAllResult>>? FetchOverride { get; init; }
+
     /// <summary>
     /// Reconciles the spreadsheet with <paramref name="discoveredTestIds"/>.
     /// Should be called once, after all tests have run.
+    ///
+    /// <para>The sheet is read once to decide whether anything must change and read again right
+    /// before writing, so appended ids and deleted row indexes come from fresh data. Run sync from
+    /// a single job: this narrows the race, it does not remove it.</para>
     /// </summary>
     public async Task SyncAsync(IEnumerable<string> discoveredTestIds, CancellationToken ct = default)
     {
-        var spreadsheetId = config.SpreadsheetId;
+        var discoveredList = discoveredTestIds.ToList();
 
-        // Re-fetch the primary sheet to get current state
-        var client = new SheetsClient(config);
-        var fetchResult = await client.FetchAllAsync(ct);
-        var primary = fetchResult.Primary;
-        var sheetName = primary.SheetName;
-        var sheetId = primary.SheetId;
-
-        var testIdCol = config.TestIdColumn;
-        var header = primary.Header;
-        var testIdColIdx = header.IndexOf(testIdCol);
-
-        var existingIds = primary.Entries
-            .Select(e => TestIdHelper.Normalize(e.TestId))
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
-
-        var discovered = discoveredTestIds
-            .Select(TestIdHelper.Normalize)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
-
-        // New IDs: in discovered but not in sheet
-        var toAdd = discovered.Except(existingIds).ToList();
-
-        // Stale IDs: in sheet but not in discovered
-        var staleNormalized = existingIds.Except(discovered).ToHashSet(StringComparer.OrdinalIgnoreCase);
-
-        if (toAdd.Count == 0 && staleNormalized.Count == 0)
-        {
-            SkipperLogger.Log("Sync: spreadsheet is already up to date.");
+        // First pass only decides whether there is anything to do.
+        var first = await PlanAsync(discoveredList, announce: true, ct);
+        if (first.RowsToDelete.Count == 0 && first.ToAdd.Count == 0)
             return;
-        }
 
-        // --- Delete stale rows (in descending order to avoid index shifting) ---
-        //
-        // SKIPPER_SYNC_ALLOW_DELETE (default: false) — orphaned rows are only deleted when
-        // explicitly opted in, preventing accidental data loss.
-        if (staleNormalized.Count > 0)
+        // Another job (matrix shard, parallel workflow) may have changed the sheet since that
+        // read: re-read and recompute before writing.
+        var plan = await PlanAsync(discoveredList, announce: false, ct);
+        var spreadsheetId = config.SpreadsheetId;
+        var toAdd = plan.ToAdd;
+        var testIdColIdx = plan.TestIdColIdx;
+
+        if (plan.RowsToDelete.Count > 0)
         {
-            var raw = Environment.GetEnvironmentVariable("SKIPPER_SYNC_ALLOW_DELETE") ?? string.Empty;
-            var allowDelete = string.Equals(raw.Trim(), "true", StringComparison.OrdinalIgnoreCase)
-                || raw.Trim() == "1";
-
-            if (!allowDelete)
-            {
-                SkipperLogger.Warn(
-                    $"Sync: {staleNormalized.Count} orphaned row(s) would be deleted but " +
-                    "SKIPPER_SYNC_ALLOW_DELETE is not set — skipping deletion. " +
-                    "Set SKIPPER_SYNC_ALLOW_DELETE=true to enable.");
-                staleNormalized.Clear();
-            }
-        }
-
-        if (staleNormalized.Count > 0)
-        {
-            var rawRows = primary.RawRows;
-            var rowsToDelete = new List<int>();
-
-            for (var i = 1; i < rawRows.Count; i++)
-            {
-                var row = rawRows[i];
-                var cellId = testIdColIdx < row.Count
-                    ? TestIdHelper.Normalize(row[testIdColIdx]?.ToString() ?? string.Empty)
-                    : string.Empty;
-
-                if (staleNormalized.Contains(cellId))
-                    rowsToDelete.Add(i); // 0-based index in rawRows (row 0 = header)
-            }
-
-            // Delete in descending order so earlier indices stay valid
-            rowsToDelete.Sort();
-            rowsToDelete.Reverse();
-
-            var deleteRequests = rowsToDelete.Select(rowIdx => new Request
+            var deleteRequests = plan.RowsToDelete.Select(rowIdx => new Request
             {
                 DeleteDimension = new DeleteDimensionRequest
                 {
                     Range = new DimensionRange
                     {
-                        SheetId = sheetId,
+                        SheetId = plan.SheetId,
                         Dimension = "ROWS",
                         StartIndex = rowIdx,     // 0-based, inclusive
                         EndIndex = rowIdx + 1,   // exclusive
@@ -135,7 +85,7 @@ public sealed class SheetsWriter(SkipperConfig config, SheetsService service)
             var appendRequest = service.Spreadsheets.Values.Append(
                 new ValueRange { Values = values },
                 spreadsheetId,
-                sheetName);
+                plan.SheetName);
 
             appendRequest.ValueInputOption =
                 SpreadsheetsResource.ValuesResource.AppendRequest.ValueInputOptionEnum.USERENTERED;
@@ -143,5 +93,74 @@ public sealed class SheetsWriter(SkipperConfig config, SheetsService service)
             await appendRequest.ExecuteAsync(ct);
             SkipperLogger.Log($"Sync: appended {toAdd.Count} new test ID(s).");
         }
+    }
+
+    private sealed record SyncPlan(
+        string SheetName, int SheetId, int TestIdColIdx, List<string> ToAdd, List<int> RowsToDelete);
+
+    /// <summary>Reads the primary sheet and works out which ids to append and which rows to delete.</summary>
+    private async Task<SyncPlan> PlanAsync(List<string> discoveredTestIds, bool announce, CancellationToken ct)
+    {
+        var fetchResult = FetchOverride is not null
+            ? await FetchOverride(ct)
+            : await new SheetsClient(config).FetchAllAsync(ct);
+        var primary = fetchResult.Primary;
+
+        var header = primary.Header;
+        var testIdColIdx = header.IndexOf(config.TestIdColumn);
+
+        var existingIds = primary.Entries
+            .Select(e => TestIdHelper.Normalize(e.TestId))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        var discovered = discoveredTestIds
+            .Select(TestIdHelper.Normalize)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        // New IDs: in discovered but not in sheet
+        var toAdd = discovered.Except(existingIds).ToList();
+
+        // Stale IDs: in sheet but not in discovered
+        var staleNormalized = existingIds.Except(discovered).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        if (toAdd.Count == 0 && staleNormalized.Count == 0)
+        {
+            if (announce) SkipperLogger.Log("Sync: spreadsheet is already up to date.");
+            return new SyncPlan(primary.SheetName, primary.SheetId, testIdColIdx, toAdd, []);
+        }
+
+        // SKIPPER_SYNC_ALLOW_DELETE (default: false) — orphaned rows are only deleted when
+        // explicitly opted in, preventing accidental data loss.
+        if (staleNormalized.Count > 0 && !ReadAllowDeleteForTest())
+        {
+            if (announce)
+                SkipperLogger.Warn(
+                    $"Sync: {staleNormalized.Count} orphaned row(s) would be deleted but " +
+                    "SKIPPER_SYNC_ALLOW_DELETE is not set — skipping deletion. " +
+                    "Set SKIPPER_SYNC_ALLOW_DELETE=true to enable.");
+            staleNormalized.Clear();
+        }
+
+        var rowsToDelete = new List<int>();
+        if (staleNormalized.Count > 0)
+        {
+            var rawRows = primary.RawRows;
+            for (var i = 1; i < rawRows.Count; i++)
+            {
+                var row = rawRows[i];
+                var cellId = testIdColIdx < row.Count
+                    ? TestIdHelper.Normalize(row[testIdColIdx]?.ToString() ?? string.Empty)
+                    : string.Empty;
+
+                if (staleNormalized.Contains(cellId))
+                    rowsToDelete.Add(i); // 0-based index in rawRows (row 0 = header)
+            }
+
+            // Delete in descending order so earlier indices stay valid
+            rowsToDelete.Sort();
+            rowsToDelete.Reverse();
+        }
+
+        return new SyncPlan(primary.SheetName, primary.SheetId, testIdColIdx, toAdd, rowsToDelete);
     }
 }
