@@ -40,4 +40,25 @@ public sealed class SheetsClientScopeTests
     [Fact]
     public void ExplicitWritableOverridesMode() =>
         Assert.Equal(SheetsService.Scope.Spreadsheets, ScopeWithMode(null, writable: true));
+
+    [Fact]
+    public async Task AccessToken_ReplacesTheServiceAccountKey()
+    {
+        var saved = Environment.GetEnvironmentVariable("SKIPPER_ACCESS_TOKEN");
+        try
+        {
+            var noKey = new SkipperConfig { SpreadsheetId = "fake-id", Credentials = new Base64Credentials("") };
+
+            Environment.SetEnvironmentVariable("SKIPPER_ACCESS_TOKEN", "tok");
+            using var service = await new SheetsClient(noKey).BuildServiceAsync();
+            Assert.NotNull(service);
+
+            Environment.SetEnvironmentVariable("SKIPPER_ACCESS_TOKEN", null);
+            await Assert.ThrowsAnyAsync<Exception>(() => new SheetsClient(noKey).BuildServiceAsync());
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("SKIPPER_ACCESS_TOKEN", saved);
+        }
+    }
 }

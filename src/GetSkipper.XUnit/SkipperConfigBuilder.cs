@@ -36,9 +36,12 @@ internal static class SkipperConfigBuilder
             credentials = new Base64Credentials(attr.CredentialsBase64);
         else if (attr.CredentialsEnvVar is not null)
         {
+            // SKIPPER_ACCESS_TOKEN (keyless CI) replaces the key, so the variable may be absent.
             var value = Environment.GetEnvironmentVariable(attr.CredentialsEnvVar)
-                ?? throw new InvalidOperationException(
-                    $"[skipper] Environment variable \"{attr.CredentialsEnvVar}\" is not set.");
+                ?? (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("SKIPPER_ACCESS_TOKEN"))
+                    ? ""
+                    : throw new InvalidOperationException(
+                        $"[skipper] Environment variable \"{attr.CredentialsEnvVar}\" is not set."));
             credentials = new Base64Credentials(value);
         }
         else

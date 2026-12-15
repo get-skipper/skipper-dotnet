@@ -202,6 +202,32 @@ Credentials = new ServiceAccountCredentials(
     privateKey: "-----BEGIN RSA PRIVATE KEY-----\n...")
 ```
 
+### Keyless CI (Workload Identity Federation)
+
+A service-account key is a long-lived credential. In GitHub Actions you can avoid storing one: set up
+[Workload Identity Federation](https://github.com/google-github-actions/auth#preferred-direct-workload-identity-federation),
+let the service account be impersonated, and pass a short-lived token in `SKIPPER_ACCESS_TOKEN`.
+When it is set it replaces the key; `CredentialsEnvVar` may then point at an unset variable.
+
+```yaml
+permissions:
+  contents: read
+  id-token: write
+steps:
+  - id: auth
+    uses: google-github-actions/auth@v2
+    with:
+      workload_identity_provider: projects/<number>/locations/global/workloadIdentityPools/<pool>/providers/<provider>
+      service_account: <name>@<project>.iam.gserviceaccount.com
+      token_format: access_token
+      # .../auth/spreadsheets.readonly is enough for read-only runs
+      access_token_scopes: https://www.googleapis.com/auth/spreadsheets
+  - run: dotnet test
+    env:
+      SKIPPER_SPREADSHEET_ID: ${{ secrets.SKIPPER_SPREADSHEET_ID }}
+      SKIPPER_ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
+```
+
 ---
 
 ## Environment Variables
@@ -211,6 +237,7 @@ Credentials = new ServiceAccountCredentials(
 | `SKIPPER_MODE` | `read-only` | Set to `sync` to reconcile spreadsheet |
 | `SKIPPER_SPREADSHEET_ID` | — | Spreadsheet ID (used with `SpreadsheetIdEnvVar`) |
 | `GOOGLE_CREDS_B64` | — | Base-64 credentials (used with `CredentialsEnvVar`) |
+| `SKIPPER_ACCESS_TOKEN` | — | Pre-issued OAuth access token (e.g. from Workload Identity Federation); replaces the service-account key |
 | `SKIPPER_DEBUG` | — | Set to any value for verbose logging |
 
 ---

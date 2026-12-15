@@ -227,12 +227,23 @@ public sealed class SheetsClient(SkipperConfig config, bool? writable = null)
 
     internal async Task<SheetsService> BuildServiceAsync(CancellationToken ct = default)
     {
-        var credDict = config.Credentials.Resolve();
-        var credJson = JsonSerializer.Serialize(credDict);
-        using var stream = new MemoryStream(Encoding.UTF8.GetBytes(credJson));
+        GoogleCredential credential;
+        var token = Environment.GetEnvironmentVariable("SKIPPER_ACCESS_TOKEN");
+        if (!string.IsNullOrEmpty(token))
+        {
+            // A pre-issued token (e.g. GitHub OIDC + Workload Identity Federation) replaces the
+            // service-account key; it carries its own scope.
+            credential = GoogleCredential.FromAccessToken(token);
+        }
+        else
+        {
+            var credDict = config.Credentials.Resolve();
+            var credJson = JsonSerializer.Serialize(credDict);
+            using var stream = new MemoryStream(Encoding.UTF8.GetBytes(credJson));
 
-        var credential = await GoogleCredential.FromStreamAsync(stream, ct);
-        credential = credential.CreateScoped(Scope);
+            credential = await GoogleCredential.FromStreamAsync(stream, ct);
+            credential = credential.CreateScoped(Scope);
+        }
 
         return new SheetsService(new BaseClientService.Initializer
         {

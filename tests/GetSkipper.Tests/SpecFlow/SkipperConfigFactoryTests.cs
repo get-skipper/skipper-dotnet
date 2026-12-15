@@ -19,10 +19,22 @@ public sealed class SpecFlowSkipperConfigFactoryTests
         Environment.SetEnvironmentVariable("SKIPPER_SPREADSHEET_ID", "test-id");
         Environment.SetEnvironmentVariable("SKIPPER_CREDENTIALS_FILE", null);
         Environment.SetEnvironmentVariable("SKIPPER_CREDENTIALS_BASE64", null);
+        var savedToken = Environment.GetEnvironmentVariable("SKIPPER_ACCESS_TOKEN");
+        Environment.SetEnvironmentVariable("SKIPPER_ACCESS_TOKEN", null);
 
-        var ex = Assert.Throws<InvalidOperationException>(() => SkipperConfigFactory.FromEnvironment());
-        Assert.Contains("SKIPPER_CREDENTIALS", ex.Message);
+        try
+        {
+            var ex = Assert.Throws<InvalidOperationException>(() => SkipperConfigFactory.FromEnvironment());
+            Assert.Contains("SKIPPER_CREDENTIALS", ex.Message);
 
-        Environment.SetEnvironmentVariable("SKIPPER_SPREADSHEET_ID", null);
+            // Keyless CI: the access token stands in for the credentials.
+            Environment.SetEnvironmentVariable("SKIPPER_ACCESS_TOKEN", "tok");
+            Assert.NotNull(SkipperConfigFactory.FromEnvironment().Credentials);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("SKIPPER_ACCESS_TOKEN", savedToken);
+            Environment.SetEnvironmentVariable("SKIPPER_SPREADSHEET_ID", null);
+        }
     }
 }
