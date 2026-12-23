@@ -4,8 +4,8 @@
   </PropertyGroup>
   <ItemGroup>
     <!-- Core dependencies -->
-    <PackageVersion Include="Google.Apis.Sheets.v4" Version="1.79.0.4353" />
-    <PackageVersion Include="Google.Apis.Auth" Version="1.80.0" />
+    <PackageVersion Include="Google.Apis.Sheets.v4" Version="1.68.0.3547" />
+    <PackageVersion Include="Google.Apis.Auth" Version="1.68.0" />
     <PackageVersion Include="System.Text.Json" Version="8.0.6" />
 
     <!-- xUnit -->
