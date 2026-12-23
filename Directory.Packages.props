@@ -4,36 +4,36 @@
   </PropertyGroup>
   <ItemGroup>
     <!-- Core dependencies -->
-    <PackageVersion Include="Google.Apis.Sheets.v4" Version="1.68.0.3547" />
-    <PackageVersion Include="Google.Apis.Auth" Version="1.68.0" />
-    <PackageVersion Include="System.Text.Json" Version="8.0.6" />
+    <PackageVersion Include="Google.Apis.Sheets.v4" Version="1.79.0.4353" />
+    <PackageVersion Include="Google.Apis.Auth" Version="1.80.0" />
+    <PackageVersion Include="System.Text.Json" Version="11.0.1" />
 
     <!-- xUnit -->
     <PackageVersion Include="xunit" Version="2.9.3" />
-    <PackageVersion Include="xunit.runner.visualstudio" Version="2.8.2" />
+    <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.2" />
     <PackageVersion Include="xunit.extensibility.execution" Version="2.9.3" />
     <PackageVersion Include="xunit.extensibility.core" Version="2.9.3" />
     <PackageVersion Include="xunit.v3.core" Version="1.1.0" />
     <PackageVersion Include="xunit.v3.extensibility.core" Version="1.1.0" />
 
     <!-- NUnit -->
-    <PackageVersion Include="NUnit" Version="4.6.1" />
+    <PackageVersion Include="NUnit" Version="5.0.0" />
     <PackageVersion Include="NUnit3TestAdapter" Version="4.6.0" />
 
     <!-- MSTest -->
-    <PackageVersion Include="MSTest.TestFramework" Version="3.6.3" />
+    <PackageVersion Include="MSTest.TestFramework" Version="4.5.3" />
     <PackageVersion Include="MSTest.TestAdapter" Version="3.6.3" />
 
     <!-- Playwright -->
     <PackageVersion Include="Microsoft.Playwright.NUnit" Version="1.66.1" />
 
     <!-- Reqnroll (SpecFlow open-source fork) -->
-    <PackageVersion Include="Reqnroll" Version="2.4.1" />
-    <PackageVersion Include="Reqnroll.NUnit" Version="2.4.1" />
+    <PackageVersion Include="Reqnroll" Version="3.3.4" />
+    <PackageVersion Include="Reqnroll.NUnit" Version="3.3.4" />
 
     <!-- Test infrastructure -->
-    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="17.14.2" />
-    <PackageVersion Include="coverlet.collector" Version="6.0.4" />
+    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
+    <PackageVersion Include="coverlet.collector" Version="10.1.1" />
     <PackageVersion Include="Moq" Version="4.21.0" />
   </ItemGroup>
 </Project>
