@@ -9,7 +9,13 @@ namespace GetSkipper.Core;
 /// <see langword="null"/> means the test is enabled.
 /// </param>
 /// <param name="Notes">Optional free-text notes column.</param>
+/// <param name="Owner">Optional column shown in the quarantine report.</param>
+/// <param name="Issue">Optional column (URL) shown in the quarantine report.</param>
+/// <param name="Reason">Optional column shown in the quarantine report.</param>
 public sealed record TestEntry(
     string TestId,
     DateTimeOffset? DisabledUntil,
-    string? Notes = null);
+    string? Notes = null,
+    string? Owner = null,
+    string? Issue = null,
+    string? Reason = null);

@@ -146,7 +146,8 @@ public sealed class SheetsClient(SkipperConfig config, bool? writable = null)
             throw new InvalidOperationException(
                 $"[skipper] Column \"{testIdCol}\" not found in sheet \"{sheetName}\". Found: {string.Join(", ", header)}");
 
-        var entries = ParseEntries(sheetName, rawRows, header, testIdIdx, disabledUntilCol);
+        var entries = ParseEntries(sheetName, rawRows, header, testIdIdx, disabledUntilCol,
+            config.OwnerColumn, config.IssueColumn, config.ReasonColumn);
 
         SkipperLogger.Log($"Sheet \"{sheetName}\": {entries.Count} entries parsed.");
         return new SheetFetchResult(sheetName, sheetId, rawRows, header, entries);
@@ -157,8 +158,10 @@ public sealed class SheetsClient(SkipperConfig config, bool? writable = null)
     /// <c>disabledUntil</c> is kept as enabled and reported with an always-printed warning.
     /// </summary>
     internal static List<TestEntry> ParseEntries(
-        string sheetName, IList<IList<object>> rawRows, IList<string> header, int testIdIdx, string disabledUntilCol)
+        string sheetName, IList<IList<object>> rawRows, IList<string> header, int testIdIdx, string disabledUntilCol,
+        string ownerCol = "owner", string issueCol = "issue", string reasonCol = "reason")
     {
+        int ownerIdx = header.IndexOf(ownerCol), issueIdx = header.IndexOf(issueCol), reasonIdx = header.IndexOf(reasonCol);
         var disabledUntilIdx = header.IndexOf(disabledUntilCol);
         var notesIdx = header.IndexOf("notes");
 
@@ -200,7 +203,13 @@ public sealed class SheetsClient(SkipperConfig config, bool? writable = null)
                 ? row[notesIdx]?.ToString()
                 : null;
 
-            entries.Add(new TestEntry(testId, disabledUntil, notes));
+            string? Cell(int index)
+            {
+                var value = index >= 0 && index < row.Count ? row[index]?.ToString()?.Trim() : null;
+                return string.IsNullOrEmpty(value) ? null : value;
+            }
+
+            entries.Add(new TestEntry(testId, disabledUntil, notes, Cell(ownerIdx), Cell(issueIdx), Cell(reasonIdx)));
         }
 
         return entries;

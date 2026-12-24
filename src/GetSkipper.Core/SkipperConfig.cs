@@ -35,4 +35,13 @@ public sealed class SkipperConfig
 
     /// <summary>Column header for the disabled-until date. Defaults to <c>"disabledUntil"</c>.</summary>
     public string DisabledUntilColumn { get; init; } = "disabledUntil";
+
+    /// <summary>Header of the optional owner column. Defaults to <c>"owner"</c>.</summary>
+    public string OwnerColumn { get; init; } = "owner";
+
+    /// <summary>Header of the optional issue column. Defaults to <c>"issue"</c>.</summary>
+    public string IssueColumn { get; init; } = "issue";
+
+    /// <summary>Header of the optional reason column. Defaults to <c>"reason"</c>.</summary>
+    public string ReasonColumn { get; init; } = "reason";
 }
