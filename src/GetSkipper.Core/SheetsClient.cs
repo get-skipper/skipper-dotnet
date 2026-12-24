@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Google.Apis.Auth.OAuth2;
+using Google.Apis.Http;
 using Google.Apis.Services;
 using Google.Apis.Sheets.v4;
 
@@ -245,10 +246,15 @@ public sealed class SheetsClient(SkipperConfig config, bool? writable = null)
             credential = credential.CreateScoped(Scope);
         }
 
-        return new SheetsService(new BaseClientService.Initializer
+        var service = new SheetsService(new BaseClientService.Initializer
         {
             HttpClientInitializer = credential,
             ApplicationName = "skipper-dotnet",
+            // The library's default policy also repeats writes on 503.
+            DefaultExponentialBackOffPolicy = ExponentialBackOffPolicy.None,
         });
+        service.HttpClient.MessageHandler.NumTries = ReadRetryHandler.Attempts;
+        service.HttpClient.MessageHandler.AddUnsuccessfulResponseHandler(new ReadRetryHandler());
+        return service;
     }
 }

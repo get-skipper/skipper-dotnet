@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Sheets reads are retried up to 3 times on 429, 500, 502, 503 and 504, honouring `Retry-After`, otherwise with exponential backoff and jitter; each retry is logged with `SKIPPER_DEBUG`. Writes are no longer retried at all (the Google client used to repeat them on 503).
+
 ### Changed
 
 - Reqnroll/SpecFlow reads `GOOGLE_CREDS_B64`, the name used by every other port. `SKIPPER_CREDENTIALS_BASE64` still works as a deprecated alias.
