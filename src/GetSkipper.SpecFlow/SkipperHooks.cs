@@ -19,7 +19,7 @@ namespace GetSkipper.SpecFlow;
 /// </para>
 /// <code>
 /// SKIPPER_SPREADSHEET_ID=1abc...
-/// SKIPPER_CREDENTIALS_FILE=./service-account.json   # or SKIPPER_CREDENTIALS_BASE64
+/// SKIPPER_CREDENTIALS_FILE=./service-account.json   # or GOOGLE_CREDS_B64
 /// </code>
 ///
 /// <para>Test ID format: <c>Features/Auth/Login.feature &gt; User authentication &gt; User can log in</c></para>
