@@ -117,8 +117,16 @@ public sealed class SheetsWriter(SkipperConfig config, SheetsService service)
             .Select(TestIdHelper.Normalize)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-        // New IDs: in discovered but not in sheet
-        var toAdd = discovered.Except(existingIds).ToList();
+        // New IDs, with their original casing. Entries includes the reference sheets: an id
+        // listed there is not appended to the primary one.
+        var listed = fetchResult.Entries
+            .Select(e => TestIdHelper.Normalize(e.TestId))
+            .Concat(existingIds)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var toAdd = discoveredTestIds
+            .Where(id => !listed.Contains(TestIdHelper.Normalize(id)))
+            .DistinctBy(TestIdHelper.Normalize)
+            .ToList();
 
         // Stale IDs: in sheet but not in discovered
         var staleNormalized = existingIds.Except(discovered).ToHashSet(StringComparer.OrdinalIgnoreCase);

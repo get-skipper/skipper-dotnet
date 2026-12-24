@@ -10,6 +10,7 @@ namespace GetSkipper.Tests.Core;
 /// These tests exercise the env-var driven safety features via <see cref="SkipperResolver.FromJson"/>
 /// and direct inspection of the local cache file.
 /// </summary>
+[Collection("SkipperModeEnv")]
 public sealed class SafetyTrinityTests : IDisposable
 {
     private readonly string _cacheFile;

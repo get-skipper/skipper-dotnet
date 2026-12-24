@@ -9,6 +9,7 @@ using Xunit;
 namespace GetSkipper.Tests.Core;
 
 /// <summary>Sync reads the sheet, then re-reads it right before writing (concurrent jobs).</summary>
+[Collection("SkipperModeEnv")]
 public sealed class SheetsWriterSyncTests : IDisposable
 {
     private sealed class RecordingHandler : HttpMessageHandler

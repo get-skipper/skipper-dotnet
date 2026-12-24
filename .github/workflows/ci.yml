@@ -80,3 +80,10 @@ jobs:
           dotnet test tests/GetSkipper.Tests \
             --no-build \
             --configuration Release
+
+  conformance:
+    name: Conformance fixtures match the hub
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: curl -fsSL https://raw.githubusercontent.com/get-skipper/skipper/main/conformance/cases.json | diff - conformance/cases.json

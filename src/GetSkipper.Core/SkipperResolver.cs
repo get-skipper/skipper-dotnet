@@ -40,9 +40,14 @@ public sealed class SkipperResolver
     public string LocalCacheFile { get; set; } = ".skipper-cache.json";
 
     public SkipperResolver(SkipperConfig config)
+        : this(config, new SheetsClient(config))
+    {
+    }
+
+    internal SkipperResolver(SkipperConfig config, SheetsClient client)
     {
         _config = config;
-        _client = new SheetsClient(config);
+        _client = client;
     }
 
     /// <summary>
