@@ -29,6 +29,9 @@ public sealed class SkipperReporter
         var expiringThisWeek = new List<TestMetric>();
         var reenabledTests = new List<string>();
         var totalQuarantineDays = 0;
+        var expiredToday = new List<string>();
+        var stale = new List<string>();
+        var staleDays = QuarantinePolicy.Days("SKIPPER_STALE_DAYS");
 
         // Get the previous report's suppressed tests (if available)
         var previousSuppressed = GetPreviousSuppressedTests(previousReportPath);
@@ -41,12 +44,22 @@ public sealed class SkipperReporter
                 continue;
 
             if (disabledUntil <= now)
-                continue; // test is already re-enabled
+            {
+                // Days since the test was enabled again, 0 on the first day.
+                var age = (now.UtcDateTime.Date - disabledUntil.UtcDateTime.Date).Days;
+                if (age == 0) expiredToday.Add(entry.Key);
+                if (age > staleDays) stale.Add(entry.Key);
+                continue;
+            }
 
+            var details = _resolver.GetDetails(entry.Key);
             suppressedTests.Add(new TestMetric
             {
                 TestId = entry.Key,
-                DisabledUntil = disabledUntil
+                DisabledUntil = disabledUntil,
+                Owner = details?.Owner,
+                Issue = details?.Issue,
+                Reason = details?.Reason,
             });
 
             var daysRemaining = (int)(disabledUntil.Date - now.Date).TotalDays;
@@ -82,7 +95,10 @@ public sealed class SkipperReporter
             ReenabledThisRun = reenabledTests.Count,
             QuarantineDaysOfDebt = totalQuarantineDays,
             SuppressedTests = suppressedTests.OrderBy(t => t.DisabledUntil).ToList(),
-            ReenabledTests = reenabledTests
+            ReenabledTests = reenabledTests,
+            Source = _resolver.Source,
+            ExpiredToday = expiredToday,
+            Stale = stale,
         };
     }
 
@@ -149,6 +165,39 @@ public sealed class SkipperReporter
 
         summary.AppendLine($"- **Quarantine Days of Debt**: {report.QuarantineDaysOfDebt}");
         summary.AppendLine();
+
+        if (report.Source is not null)
+        {
+            var warning = report.Source == "api" ? "" : "⚠️ ";
+            summary.AppendLine($"{warning}Skip list source: `{report.Source}`");
+            summary.AppendLine();
+        }
+
+        var described = report.SuppressedTests
+            .Where(t => t.Owner is not null || t.Reason is not null || t.Issue is not null)
+            .ToList();
+        if (described.Count > 0)
+        {
+            summary.AppendLine("## Quarantined");
+            summary.AppendLine();
+            foreach (var test in described)
+            {
+                var extra = string.Join(" · ", new[] { test.Owner, test.Reason, test.Issue }.Where(v => v is not null));
+                summary.AppendLine($"- `{test.TestId}` · {extra}");
+            }
+            summary.AppendLine();
+        }
+
+        if (report.Stale.Count > 0)
+        {
+            summary.AppendLine("## Stale");
+            summary.AppendLine();
+            foreach (var test in report.Stale)
+            {
+                summary.AppendLine($"- `{test}`");
+            }
+            summary.AppendLine();
+        }
 
         if (report.ReenabledThisRun > 0)
         {
@@ -243,6 +292,15 @@ public sealed class QuarantineReport
     [JsonPropertyName("reenabledTests")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public List<string> ReenabledTests { get; set; } = new();
+
+    [JsonPropertyName("source")]
+    public string? Source { get; set; }
+
+    [JsonPropertyName("expiredToday")]
+    public List<string> ExpiredToday { get; set; } = new();
+
+    [JsonPropertyName("stale")]
+    public List<string> Stale { get; set; } = new();
 }
 
 /// <summary>
@@ -260,4 +318,13 @@ public sealed class TestMetric
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? DaysRemaining =>
         (int)(DisabledUntil.Date - DateTimeOffset.UtcNow.Date).TotalDays;
+
+    [JsonPropertyName("owner")]
+    public string? Owner { get; set; }
+
+    [JsonPropertyName("issue")]
+    public string? Issue { get; set; }
+
+    [JsonPropertyName("reason")]
+    public string? Reason { get; set; }
 }

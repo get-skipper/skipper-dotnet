@@ -28,6 +28,13 @@ public sealed class SkipperResolver
 
     private bool _initialized;
 
+    // normalizedTestId → the entry's optional columns
+    private Dictionary<string, TestDetails> _details = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Where the skip list came from: <c>api</c>, <c>cache</c> or <c>fail-open</c>.
+    /// <see langword="null"/> in a resolver rebuilt with <see cref="FromJson"/>.</summary>
+    public string? Source { get; private set; }
+
     /// <summary>Path to the local fallback cache file. Defaults to <c>.skipper-cache.json</c>
     /// in the current working directory.</summary>
     public string LocalCacheFile { get; set; } = ".skipper-cache.json";
@@ -66,6 +73,14 @@ public sealed class SkipperResolver
                 e => e.DisabledUntil?.ToString("O"),   // ISO-8601 round-trip
                 StringComparer.OrdinalIgnoreCase);
 
+            _details = result.Entries
+                .Where(e => e.Owner is not null || e.Issue is not null || e.Reason is not null)
+                .ToDictionary(
+                    e => TestIdHelper.Normalize(e.TestId),
+                    e => new TestDetails(e.Owner, e.Issue, e.Reason),
+                    StringComparer.OrdinalIgnoreCase);
+
+            Source = "api";
             _initialized = true;
             SkipperLogger.Log($"Resolver initialised with {_cache.Count} entries.");
 
@@ -77,6 +92,7 @@ public sealed class SkipperResolver
             // Always printed (not only with SKIPPER_DEBUG): these change which tests run.
             if (TryReadLocalCache(cacheTtl))
             {
+                Source = "cache";
                 Console.Error.WriteLine(
                     $"[skipper] WARN: Could not load the spreadsheet ({ex.Message}) — using local cache ({_cache.Count} entries, SKIPPER_CACHE_TTL).");
             }
@@ -85,6 +101,7 @@ public sealed class SkipperResolver
                 Console.Error.WriteLine(
                     $"[skipper] WARN: Could not load the spreadsheet ({ex.Message}) and no valid local cache — running all tests (fail-open).");
                 _cache = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+                Source = "fail-open";
             }
             else
             {
@@ -93,7 +110,13 @@ public sealed class SkipperResolver
 
             _initialized = true;
         }
+
+        // After the try: a policy failure must not turn into a cache or fail-open fallback.
+        QuarantinePolicy.CheckMaxQuarantine(_cache);
     }
+
+    internal TestDetails? GetDetails(string testId) =>
+        _details.GetValueOrDefault(TestIdHelper.Normalize(testId));
 
     /// <summary>
     /// Returns <see langword="true"/> if the test with the given <paramref name="testId"/>
@@ -193,6 +216,7 @@ public sealed class SkipperResolver
                 WrittenAtUtcUnix = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
                 TtlSeconds = ttlSeconds,
                 Entries = _cache,
+                Details = _details,
             };
             var json = JsonSerializer.Serialize(payload,
                 new JsonSerializerOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
@@ -235,6 +259,7 @@ public sealed class SkipperResolver
             }
 
             _cache = new Dictionary<string, string?>(payload.Entries, StringComparer.OrdinalIgnoreCase);
+            _details = new Dictionary<string, TestDetails>(payload.Details ?? [], StringComparer.OrdinalIgnoreCase);
             return true;
         }
         catch (Exception ex)
@@ -295,5 +320,8 @@ public sealed class SkipperResolver
         public long WrittenAtUtcUnix { get; set; }
         public int TtlSeconds { get; set; }
         public Dictionary<string, string?> Entries { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+        public Dictionary<string, TestDetails>? Details { get; set; }
     }
 }
+
+internal sealed record TestDetails(string? Owner, string? Issue, string? Reason);
