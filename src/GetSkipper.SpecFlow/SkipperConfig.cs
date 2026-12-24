@@ -12,7 +12,7 @@ namespace GetSkipper.SpecFlow;
 /// <list type="bullet">
 ///   <item><c>SKIPPER_SPREADSHEET_ID</c> — required</item>
 ///   <item><c>SKIPPER_CREDENTIALS_FILE</c> — path to service account JSON</item>
-///   <item><c>SKIPPER_CREDENTIALS_BASE64</c> — base-64 encoded JSON</item>
+///   <item><c>GOOGLE_CREDS_B64</c> — base-64 encoded JSON (<c>SKIPPER_CREDENTIALS_BASE64</c> is a deprecated alias)</item>
 ///   <item><c>SKIPPER_SHEET_NAME</c> — optional primary sheet name</item>
 ///   <item><c>SKIPPER_REFERENCE_SHEETS</c> — comma-separated reference sheet names</item>
 /// </list>
@@ -27,7 +27,9 @@ public static class SkipperConfigFactory
 
         ISkipperCredentials credentials;
         var credFile = Environment.GetEnvironmentVariable("SKIPPER_CREDENTIALS_FILE");
-        var credBase64 = Environment.GetEnvironmentVariable("SKIPPER_CREDENTIALS_BASE64");
+        var credBase64 = Environment.GetEnvironmentVariable("GOOGLE_CREDS_B64");
+        if (string.IsNullOrEmpty(credBase64))
+            credBase64 = Environment.GetEnvironmentVariable("SKIPPER_CREDENTIALS_BASE64"); // deprecated
 
         if (credFile is not null)
             credentials = new FileCredentials(credFile);
@@ -37,7 +39,7 @@ public static class SkipperConfigFactory
             credentials = new Base64Credentials(""); // keyless: the client uses the token
         else
             throw new InvalidOperationException(
-                "[skipper] Set SKIPPER_CREDENTIALS_FILE, SKIPPER_CREDENTIALS_BASE64 or SKIPPER_ACCESS_TOKEN.");
+                "[skipper] Set SKIPPER_CREDENTIALS_FILE, GOOGLE_CREDS_B64 or SKIPPER_ACCESS_TOKEN.");
 
         var sheetName = Environment.GetEnvironmentVariable("SKIPPER_SHEET_NAME");
         var refSheetsRaw = Environment.GetEnvironmentVariable("SKIPPER_REFERENCE_SHEETS");

@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- Reqnroll/SpecFlow reads `GOOGLE_CREDS_B64`, the name used by every other port. `SKIPPER_CREDENTIALS_BASE64` still works as a deprecated alias.
+
 ## [1.4.1] - 2026-12-23
 
 ### Changed
