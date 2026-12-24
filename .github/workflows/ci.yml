@@ -40,6 +40,10 @@ jobs:
           if-no-files-found: ignore
 
   sync:
+    # One writer per sheet tab: overlapping pushes wait instead of racing.
+    concurrency:
+      group: skipper-sheet-sync
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     needs: build-and-test
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
