@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Sync appends new test IDs as discovered; it used to write them lowercased.
+- Sync no longer appends to the primary sheet a test ID that is already listed in a reference sheet.
+
 ### Added
 
 - The report shows where the skip list came from (`source`), includes the optional `owner`, `issue` and `reason` columns of suppressed tests, and adds `expiredToday` and `stale` (`SKIPPER_STALE_DAYS`).

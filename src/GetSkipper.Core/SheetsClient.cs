@@ -62,10 +62,13 @@ public sealed class SheetsClient(SkipperConfig config, bool? writable = null)
 
     private static readonly Regex DateRe = new(@"^\d{4}-\d{2}-\d{2}$", RegexOptions.Compiled);
 
+    /// <summary>For unit-testing only — replaces the Google service.</summary>
+    internal SheetsService? ServiceOverride { get; init; }
+
     /// <summary>Fetches the primary sheet and all reference sheets, then merges the results.</summary>
     public async Task<FetchAllResult> FetchAllAsync(CancellationToken ct = default)
     {
-        var service = await BuildServiceAsync(ct);
+        var service = ServiceOverride ?? await BuildServiceAsync(ct);
         var spreadsheetId = config.SpreadsheetId;
 
         SkipperLogger.Log($"Fetching spreadsheet metadata for {spreadsheetId}");
