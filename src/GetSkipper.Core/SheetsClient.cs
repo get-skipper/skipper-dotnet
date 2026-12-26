@@ -254,7 +254,7 @@ public sealed class SheetsClient(SkipperConfig config, bool? writable = null)
             var credJson = JsonSerializer.Serialize(credDict);
             using var stream = new MemoryStream(Encoding.UTF8.GetBytes(credJson));
 
-            credential = await GoogleCredential.FromStreamAsync(stream, ct);
+            credential = (await CredentialFactory.FromStreamAsync<ServiceAccountCredential>(stream, ct)).ToGoogleCredential();
             credential = credential.CreateScoped(Scope);
         }
 

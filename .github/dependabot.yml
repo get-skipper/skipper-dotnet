@@ -4,6 +4,17 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    ignore:
+      # Majors that need code changes or drop net8.0: migrate by hand.
+      - dependency-name: "System.Text.Json"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "NUnit"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Reqnroll*"
+        update-types: ["version-update:semver-major"]
+      # 3.11 already makes Assert calls ambiguous.
+      - dependency-name: "MSTest.*"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
     groups:
       nuget:
         patterns:
