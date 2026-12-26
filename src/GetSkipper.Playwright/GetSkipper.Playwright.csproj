@@ -4,6 +4,7 @@
     <Description>Playwright for .NET integration for Skipper test-gating. Extends Microsoft.Playwright.NUnit base classes — swap PageTest for SkipperPageTest and all tests are gated automatically.</Description>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <ProjectReference Include="..\GetSkipper.NUnit\GetSkipper.NUnit.csproj" />
     <PackageReference Include="Microsoft.Playwright.NUnit" />
   </ItemGroup>
